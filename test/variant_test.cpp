@@ -120,11 +120,6 @@ coercion_aborts(bool (*body)(), StrVal& report)
 	if (pipe(fds) != 0)
 		return false;
 
-	// Empty this process's buffered output before forking: abort() flushes
-	// what a child inherited, so every line printed so far would come out
-	// once per child as well
-	fflush(stdout);
-
 	pid_t	child = fork();
 	if (child == 0)
 	{
