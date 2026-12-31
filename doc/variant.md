@@ -221,3 +221,19 @@ map is compared entry by entry in key order, each key before its value.
 Compare two arrays of `Variant` as `Variant` values. The comparisons of
 `VariantArray` itself copy each element, and their cost doubles with each
 level of nesting.
+
+### Prefixes
+
+`starts_with()` lets a `Variant` be the key of a `CowMap::PrefixIter`. A
+`String` starts with its first characters, and a `StrArray` with its first
+strings. A `VarArray` starts with a prefix whose elements equal its first
+elements, except that the last element of the prefix, if the matching element
+is an array, need only start it:
+
+| Key | Prefix | Matches |
+|---|---|---|
+| `(("Acme", 1), "Ann")` | `(("Acme", 1))` | yes |
+| `(("Acme", 1), "Ann")` | `(("Acme"))` | yes |
+| `(("Acme", 1), "Anna")` | `(("Acme", 1), "Ann")` | no |
+
+Other values, numbers included, start only with their equals.

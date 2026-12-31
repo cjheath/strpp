@@ -137,6 +137,59 @@ Variant::compare(const Variant& other) const
 }
 
 /*
+ * Inside an array, each element of the prefix matches a whole element, except
+ * that a last element which is itself an array matches by the same rule. The
+ * keys which match are then together in the ordering of compare().
+ */
+bool
+Variant::starts_with(const Variant& prefix) const
+{
+	if (_type != prefix._type)
+		return compare(prefix) == 0;	// Numbers of different types
+
+	switch (_type)
+	{
+	default:	return compare(prefix) == 0;
+
+	case String:
+		{
+			StrVal	start(prefix.u.str);
+			return StrVal(u.str).head(start.length()) == start;
+		}
+
+	case StrArray:
+		{
+			StringArray::Index	n = prefix.u.str_arr.length();
+			if (n > u.str_arr.length())
+				return false;
+
+			auto	a = u.str_arr.asElements();
+			auto	p = prefix.u.str_arr.asElements();
+			for (StringArray::Index i = 0; i < n; i++)
+				if (compare_element(a[i], p[i]) != 0)
+					return false;
+			return true;
+		}
+
+	case VarArray:
+		{
+			VariantArray::Index	n = prefix.u.var_arr.length();
+			if (n == 0 || n > u.var_arr.length())
+				return n == 0;
+
+			const Variant*	a = u.var_arr.asElements();
+			const Variant*	p = prefix.u.var_arr.asElements();
+			for (VariantArray::Index i = 0; i < n-1; i++)
+				if (a[i].compare(p[i]) != 0)
+					return false;
+			return a[n-1]._type == VarArray
+				? a[n-1].starts_with(p[n-1])
+				: a[n-1].compare(p[n-1]) == 0;
+		}
+	}
+}
+
+/*
  * The type assertion. It both reports and asserts: a program built with
  * assertions left out would otherwise carry on with the wrong type, so the
  * report is made whether or not the assertion is.

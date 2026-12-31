@@ -406,6 +406,9 @@ public:
 	bool			operator>(const Variant& other) const { return compare(other) > 0; }
 	bool			operator>=(const Variant& other) const { return compare(other) >= 0; }
 
+	// Whether this key starts with a prefix, for CowMap::PrefixIter. See doc/variant.md
+	bool			starts_with(const Variant& prefix) const;
+
 	VariantArray operator <<(const Variant& n) const
 	{
 		VariantArray	a;

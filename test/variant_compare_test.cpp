@@ -177,6 +177,49 @@ key_tests()
 	expect("and the map iterates in key order", order == 324);
 }
 
+// Each key that a prefix iterator visits adds its value as a decimal digit
+static int
+under(const CowMap<int, Variant>& m, const Variant& prefix)
+{
+	int	visited = 0;
+	for (CowMap<int, Variant>::PrefixIter it(m, prefix); it; ++it)
+		visited = visited * 10 + it.value();
+	return visited;
+}
+
+static Variant
+list(const Variant& a)
+{
+	VariantArray	v;
+	v.append(a);
+	return Variant(v);
+}
+
+static void
+prefix_tests()
+{
+	expect("a string prefix", Variant("cart").starts_with("car") && !Variant("car").starts_with("cart"));
+	expect("an array prefix takes whole elements", !list("Anna", 1).starts_with(list("Ann")));
+	expect("a string array prefix", strings("a", "b").starts_with(strings("a")) && !strings("ab").starts_with(strings("a")));
+	expect("a number starts with its equal only", Variant(12).starts_with(Variant(12u)) && !Variant(12).starts_with(1));
+	expect("a key of another kind does not match", !Variant("a").starts_with(list("a")));
+
+	CowMap<int, Variant>	m;
+	// (owner identity, member identity)
+	m.insert(list(list("Acme", 1), list("Smith", "Ann")), 1);
+	m.insert(list(list("Acme", 1), list("Smith", "Bob")), 2);
+	m.insert(list(list("Acme", 1), list("Smithson", "Al")), 3);
+	m.insert(list(list("Acme", 12), list("Jones", "Cy")), 4);
+	m.insert(list(list("Bolt", 1), list("Smith", "Ann")), 5);
+
+	expect("by one owner", under(m, list(list("Acme", 1))) == 123);
+	expect("by part of an owner identity", under(m, list(list("Acme"))) == 1234);
+	expect("by owner and part of a member identity", under(m, list(list("Acme", 1), list("Smith"))) == 12);
+	expect("by a whole key", under(m, list(list("Acme", 1), list("Smith", "Bob"))) == 2);
+	expect("an empty array matches every array", under(m, Variant(VariantArray())) == 12345);
+	expect("an absent owner", under(m, list(list("Core", 1))) == 0);
+}
+
 int
 main(int argc, const char** argv)
 {
@@ -186,6 +229,7 @@ main(int argc, const char** argv)
 	array_tests();
 	map_tests();
 	key_tests();
+	prefix_tests();
 
 	say(StrVal::format("Completed {1} tests with {2} failures\n", Variant((int)test_count) << (int)failure_count));
 	return failure_count == 0 ? 0 : 1;
