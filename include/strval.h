@@ -1880,8 +1880,10 @@ public:
 	StringArray() {}
 	StringArray(const Base& a1) : Base(a1) {}
 	StringArray(const StrVal* data, Index size, Index allocate = 0)
-	: Array(data, size, allocate)
-	{
+	: Base((const StrRef*)0, 0, allocate > size ? allocate : size)
+	{		// A StrVal is larger than a StrRef, so each one is converted
+		for (Index i = 0; i < size; i++)
+			append(data[i]);
 	}
 
 	// Construct from an Array of const char*

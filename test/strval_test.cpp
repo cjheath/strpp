@@ -32,6 +32,7 @@
  * (c) Copyright Clifford Heath 2026. See LICENSE file for usage rights.
  */
 #include	<strval.h>
+#include	<variant.h>
 #include	<errbuf.h>		// What a failure reports
 
 #include	<cstdio>
@@ -1176,6 +1177,21 @@ bool_cast_tests()
 		saw_true = true;
 	expect("if(StrRef) contextual bool conversion is true for non-empty string", saw_true);
 	expect("if(StrRef) contextual bool conversion is false for empty string", !StrRef(""));
+
+	test_group("StringArray from an array of StrVal, whose elements are larger than StrRef");
+	StrVal		source[] = {StrVal("one"), StrVal("two"), StrVal("three"), StrVal("four")};
+	StringArray	built(source, 4);
+	expect("all four are present", built.length() == 4);
+	expect_eq_str("first", built[0], "one");
+	expect_eq_str("second", built[1], "two");
+	expect_eq_str("third", built[2], "three");
+	expect_eq_str("fourth", built[3], "four");
+
+	StringArray	roomy(source, 2, 8);
+	roomy.push(source[3]);
+	expect_eq_str("with room asked for, then appended to", roomy.join(","), "one,two,four");
+	expect("from no strings", StringArray(source, 0).length() == 0);
+	expect_eq_str("from a Variant of them", Variant(source, 4).as_json(-2), "[\"one\",\"two\",\"three\",\"four\"]");
 }
 
 /*
