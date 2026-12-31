@@ -204,3 +204,20 @@ Building:
 
 - `operator<<(const Variant& n)` - a new `VariantArray` of this Variant
   followed by `n`, so arrays can be built by chaining.
+
+### Comparison
+
+`compare()` returns -1, 0 or 1, and `==`, `!=`, `<`, `<=`, `>` and `>=` follow
+it. Every pair of values is ordered, so a `Variant` can be a `CowMap` key.
+
+Values of different kinds order as `None`, numbers, `Interval`, `DateTime`,
+`String`, `StrArray`, `VarArray` and `StrVarMap`. The six numeric types are one
+kind, compared by value, so `Variant(7) == Variant(7u)`.
+
+Each array is compared element by element, a shorter array coming before a
+longer one which it begins. Arrays nest, and so a key can hold other keys. A
+map is compared entry by entry in key order, each key before its value.
+
+Compare two arrays of `Variant` as `Variant` values. The comparisons of
+`VariantArray` itself copy each element, and their cost doubles with each
+level of nesting.

@@ -397,6 +397,15 @@ public:
 		}
 	}
 
+	// A total order: -1, 0 or 1. See doc/variant.md
+	int			compare(const Variant& other) const;
+	bool			operator==(const Variant& other) const { return compare(other) == 0; }
+	bool			operator!=(const Variant& other) const { return compare(other) != 0; }
+	bool			operator<(const Variant& other) const { return compare(other) < 0; }
+	bool			operator<=(const Variant& other) const { return compare(other) <= 0; }
+	bool			operator>(const Variant& other) const { return compare(other) > 0; }
+	bool			operator>=(const Variant& other) const { return compare(other) >= 0; }
+
 	VariantArray operator <<(const Variant& n) const
 	{
 		VariantArray	a;
@@ -431,6 +440,9 @@ protected:
 		_type = None;
 		u.zero();
 	}
+
+	// The number held, as its sign and its value widened to the longest unsigned type
+	void		number_parts(bool& negative, unsigned long long& bits) const;
 
 	// Reading an unsigned value of this Variant, whatever word it is in: used
 	// where a coercion widens, and the value rather than the bits is wanted

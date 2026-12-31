@@ -119,6 +119,7 @@ TESTS	=	\
 		thread_local_test	\
 		utf8pointer_test	\
 		variant_test		\
+		variant_compare_test	\
 		variant_ndebug_test	\
 		monitor_test		\
 		watch_test		\
