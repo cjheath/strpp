@@ -23,6 +23,20 @@
 
 template<typename V, typename K> class CowMapBody;
 template<typename V, typename K = StrVal, typename Body = CowMapBody<V, K>> class CowMap;
+template<typename V, typename K, typename Body> class CowMapPrefixIter;
+
+// Whether a key starts with a prefix. A key type other than StrVal provides starts_with().
+template<typename K> inline bool
+has_prefix(const K& key, const K& prefix)
+{
+	return key.starts_with(prefix);
+}
+
+inline bool
+has_prefix(const StrVal& key, const StrVal& prefix)
+{
+	return key.head(prefix.length()) == prefix;
+}
 
 template<
 	typename V,
@@ -36,6 +50,7 @@ public:
 	using	Iter = typename Body::Iter;	// Mutating a CowMap while iterating will mutate a fresh Body
 	using	Value = V;
 	using	Key = K;
+	using	PrefixIter = CowMapPrefixIter<V, K, Body>;
 
 	~CowMap() { }				// Destructor
 	CowMap()				// Empty map
@@ -65,6 +80,8 @@ public:
 				return search != end();
 			}
 	Iter	find(const Key& k) { return body->find(k); }
+	Iter	lower_bound(const Key& k) const	// The first entry whose key is not less than k
+			{ return body->lower_bound(k); }
 	Iter	begin() const
 			{ return body->begin(); }
 	Iter	end() const
@@ -80,6 +97,7 @@ public:
 			{ Unshare(); body->erase(k); }
 	Key	put(const Key& k, Value v)
 			{
+				Unshare();
 				auto search = find(k);
 				if (search != end())
 					body->erase(k);
@@ -172,6 +190,31 @@ private:
 			}
 };
 
+// The entries whose keys start with a prefix, as the map was when the iterator was made
+template<
+	typename V,
+	typename K,
+	typename Body
+> class	CowMapPrefixIter
+{
+	using	Map = CowMap<V, K, Body>;
+
+	Map			map;
+	K			prefix;
+	typename Map::Iter	it;
+
+public:
+	CowMapPrefixIter(const Map& m, const K& p)
+			: map(m), prefix(p), it(map.lower_bound(p)) {}
+
+	explicit	operator bool() const
+			{ return it != map.end() && has_prefix(it->first, prefix); }
+	CowMapPrefixIter& operator++()
+			{ ++it; return *this; }
+	const K&	key() const { return it->first; }
+	const V&	value() const { return it->second; }
+};
+
 template<
 	typename V,
 	typename K
@@ -206,6 +249,7 @@ public:
 	CowMapBody(const CowMapBody& o) : root(o.root), count(o.count) { }
 
 	Iter		find(const Key& k) const { return Tree::find(root, k); }
+	Iter		lower_bound(const Key& k) const { return Tree::lower_bound(root, k); }
 	Iter		begin() const { return Tree::begin(root); }
 	Iter		end() const { return Tree::end(); }
 	size_t		size() const { return count; }

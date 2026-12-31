@@ -42,6 +42,8 @@ Reading:
   default-constructed one when it is absent. It does not insert.
 - `contains(const Key&)` - whether the key is in the map.
 - `find(const Key&)` - an iterator at the entry, to compare with `end()`.
+- `lower_bound(const Key&)` - an iterator at the first entry whose key is not
+  less than the one given, or `end()`.
 - `begin()`, `end()` - the entries, in key order.
 - `size()` - how many entries there are.
 - `values()` - an array of the values, in key order.
@@ -50,6 +52,28 @@ Reading:
 - `inject(start, f)` - fold the entries into an accumulator.
 - `all(f)`, `any(f)`, `one(f)` - whether all, any, or exactly one entry
   satisfies `f`.
+
+Iterating by prefix:
+
+A `CowMap<V, K>::PrefixIter` visits, in key order, the entries whose keys
+start with a prefix.
+
+	CowMap<int>	ages;
+	ages.insert("Ann", 41);
+	ages.insert("Anna", 12);
+	ages.insert("Bob", 25);
+
+	for (CowMap<int>::PrefixIter it(ages, "Ann"); it; ++it)
+		use(it.key(), it.value());	// Ann, then Anna
+
+The iterator holds a copy of the map, so you can change the map inside the
+loop; the loop visits the entries as they were when the iterator was made.
+
+A `StrVal` key starts with a prefix if its first characters match it. Another
+key type provides `bool starts_with(const K& prefix) const`, and an `operator<`
+which orders a prefix no later than any key starting with it, keeping those
+keys together. An integer key has no prefixes, and you cannot iterate one this
+way.
 
 Changing, each unsharing first so that no other map sees the change:
 

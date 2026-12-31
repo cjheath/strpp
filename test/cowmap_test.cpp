@@ -86,6 +86,9 @@ void		remove_tests();
 void		iteration_tests();
 void		cow_sharing_tests();
 void		bulk_construct_tests();
+void		lower_bound_tests();
+void		string_prefix_tests();
+void		compound_prefix_tests();
 
 int
 main(int argc, const char** argv)
@@ -99,6 +102,9 @@ main(int argc, const char** argv)
 	iteration_tests();
 	cow_sharing_tests();
 	bulk_construct_tests();
+	lower_bound_tests();
+	string_prefix_tests();
+	compound_prefix_tests();
 
 	printf("Completed %d tests with %d failures\n", test_count, failure_count);
 	return failure_count == 0 ? 0 : 1;
@@ -252,6 +258,15 @@ cow_sharing_tests()
 	expect_eq_int("dst equals src after assignment", dst[StrVal("shared")], 42);
 	dst.insert(StrVal("only_in_dst"), 1);
 	expect("src unaffected by dst's mutation", !src.contains(StrVal("only_in_dst")));
+
+	test_group("COW: put() over an existing key, as the first change to a shared map");
+	SIMap	held;
+	held.insert(StrVal("a"), 1);
+	SIMap	changed(held);
+	changed.put(StrVal("a"), 2);
+	expect_eq_int("the earlier copy keeps its size", (long)held.size(), 1);
+	expect_eq_int("the earlier copy keeps its value", held[StrVal("a")], 1);
+	expect_eq_int("the changed map has the new value", changed[StrVal("a")], 2);
 }
 
 void
@@ -265,4 +280,106 @@ bulk_construct_tests()
 	expect_eq_int("a", m[StrVal("a")], 1);
 	expect_eq_int("b", m[StrVal("b")], 2);
 	expect_eq_int("c", m[StrVal("c")], 3);
+}
+
+// The keys that a prefix iterator visits, each followed by a space
+static StrVal
+keys_under(const SIMap& m, const char* prefix)
+{
+	StrVal	found;
+	for (SIMap::PrefixIter it(m, prefix); it; ++it)
+	{
+		found += it.key();
+		found += " ";
+	}
+	return found;
+}
+
+static SIMap
+words()
+{
+	SIMap		m;
+	const char*	keys[] = {"car", "cart", "carton", "cat", "do", "dog"};
+	for (int i = 0; i < 6; i++)
+		m.insert(keys[i], i);
+	return m;
+}
+
+void
+lower_bound_tests()
+{
+	test_group("lower_bound(): the first key not less than the one given");
+	SIMap	m = words();
+	expect_eq_str("a present key", m.lower_bound("cart")->first, "cart");
+	expect_eq_str("an absent key between two", m.lower_bound("cas")->first, "cat");
+	expect_eq_str("before the first key", m.lower_bound("a")->first, "car");
+	expect("after the last key", m.lower_bound("x") == m.end());
+	expect("on an empty map", SIMap().lower_bound("a") == SIMap().end());
+}
+
+void
+string_prefix_tests()
+{
+	test_group("PrefixIter: StrVal keys");
+	SIMap	m = words();
+	expect_eq_str("a prefix which is itself a key", keys_under(m, "car"), "car cart carton ");
+	expect_eq_str("a prefix which is not a key", keys_under(m, "ca"), "car cart carton cat ");
+	expect_eq_str("a prefix of the last keys", keys_under(m, "do"), "do dog ");
+	expect_eq_str("a whole key with no extensions", keys_under(m, "cat"), "cat ");
+	expect_eq_str("a prefix between two keys", keys_under(m, "cb"), "");
+	expect_eq_str("a prefix after every key", keys_under(m, "z"), "");
+	expect_eq_str("a prefix longer than any key it begins", keys_under(m, "dogs"), "");
+	expect_eq_str("the empty prefix", keys_under(m, ""), "car cart carton cat do dog ");
+	expect_eq_str("an empty map", keys_under(SIMap(), "ca"), "");
+
+	test_group("PrefixIter: visits the map as it was when the iterator was made");
+	SIMap		changing = words();
+	StrVal		found;
+	int		values = 0;
+	for (SIMap::PrefixIter it(changing, "car"); it; ++it)
+	{
+		found += it.key();
+		found += " ";
+		values += it.value();
+		changing.remove(it.key());
+		changing.put("cart", 100);
+		changing.insert("carz", 200);
+	}
+	expect_eq_str("the keys present at the start", found, "car cart carton ");
+	expect_eq_int("the values present at the start", values, 0 + 1 + 2);
+	expect_eq_str("the map has the changes", keys_under(changing, "car"), "cart carz ");
+}
+
+// A key of two parts, where a prefix is the owner alone or the whole key
+struct PairKey
+{
+	int		owner;
+	int		member;		// Zero in a prefix that names the owner alone
+
+	bool		operator<(const PairKey& o) const
+			{ return owner != o.owner ? owner < o.owner : member < o.member; }
+	bool		starts_with(const PairKey& p) const
+			{ return owner == p.owner && (p.member == 0 || member == p.member); }
+};
+
+void
+compound_prefix_tests()
+{
+	test_group("PrefixIter: a key type with its own starts_with()");
+	using	PairMap = CowMap<int, PairKey>;
+	PairMap	m;
+	for (int owner = 1; owner <= 12; owner++)
+		for (int member = 1; member <= 3; member++)
+			m.insert(PairKey{owner, member}, owner * 100 + member);
+
+	int	count = 0;
+	int	total = 0;
+	for (PairMap::PrefixIter it(m, PairKey{1, 0}); it; ++it)
+	{
+		count++;
+		total += it.value();
+	}
+	expect_eq_int("owner 1 has its own members only, not those of owner 12", count, 3);
+	expect_eq_int("and their values", total, 101 + 102 + 103);
+	expect("an absent owner has none", !PairMap::PrefixIter(m, PairKey{13, 0}));
 }

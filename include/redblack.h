@@ -118,14 +118,15 @@ public:
 		Iter() {}					// end(): empty stack
 		explicit Iter(Link root) { pushLeft(root); }
 
-		// Builds the same kind of stack via a key-guided walk: push, then
-		// descend left when key < node->key; descend right *without*
-		// pushing when key > node->key (that node's role as a pending
-		// backtrack point only matters while its left subtree is
-		// unvisited); push and stop when found. Satisfies exactly the
-		// same invariant as pushLeft, so operator++ works uniformly
-		// afterward regardless of how the Iter was produced.
-		static Iter	locate(Link root, const K& key)
+		// The first key not less than the given one, or end(). The walk
+		// pushes a node and descends left when key < node->key, descends
+		// right *without* pushing when key > node->key (that node's role
+		// as a pending backtrack point only matters while its left
+		// subtree is unvisited), and pushes and stops on a match. This
+		// satisfies the same invariant as pushLeft, so operator++ works
+		// uniformly however the Iter was produced, and on a miss the top
+		// of the stack is the next key up.
+		static Iter	lower_bound(Link root, const K& key)
 				{
 					Iter	it;
 					Link	cur = root;
@@ -143,10 +144,18 @@ public:
 						else
 						{
 							it.stack.push(cur);
-							return it;	// found - the stack built up so far is exactly right
+							break;
 						}
 					}
-					return Iter();		// not found - discard the partial ancestor stack; must equal end()
+					return it;
+				}
+
+		static Iter	locate(Link root, const K& key)
+				{
+					Iter	it = lower_bound(root, key);
+					if (it.current() && !(key < it.current()->key))
+						return it;
+					return Iter();		// not found - must equal end()
 				}
 
 		Node*		current() const
@@ -181,6 +190,7 @@ public:
 	static Iter	begin(Link root) { return Iter(root); }
 	static Iter	end() { return Iter(); }
 	static Iter	find(Link root, const K& key) { return Iter::locate(root, key); }
+	static Iter	lower_bound(Link root, const K& key) { return Iter::lower_bound(root, key); }
 
 	// Top-level insert/erase. root is kept at tag RB_BLACK always (it has
 	// no incoming edge, so "colour" is a fiction for it, but reusing Link

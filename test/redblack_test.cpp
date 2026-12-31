@@ -130,6 +130,7 @@ void		persistence_tests();
 void		leak_tests();
 void		stress_tests();
 void		strval_key_tests();
+void		lower_bound_tests();
 
 int
 main(int argc, const char** argv)
@@ -144,6 +145,7 @@ main(int argc, const char** argv)
 	leak_tests();
 	stress_tests();
 	strval_key_tests();
+	lower_bound_tests();
 
 	printf("Completed %d tests with %d failures\n", test_count, failure_count);
 	return failure_count == 0 ? 0 : 1;
@@ -462,4 +464,41 @@ strval_key_tests()
 	expect("erase works with StrVal keys", STree::find(root, StrVal("banana")) == STree::end());
 	expect("other keys survive the erase",
 		STree::find(root, StrVal("apple")) != STree::end() && STree::find(root, StrVal("cherry")) != STree::end());
+}
+
+/*
+ * lower_bound() against std::map's, over trees of growing size and probe keys
+ * in and around their contents, followed by iteration to the end.
+ */
+void
+lower_bound_tests()
+{
+	test_group("lower_bound: agrees with std::map, and iterates on from there");
+	Link			root;
+	std::map<int, int>	model;
+	bool			ok = true;
+
+	srand(12345);
+	for (int size = 0; ok && size < 200; size++)
+	{
+		for (int probe = -1; ok && probe <= 1001; probe += 7)
+		{
+			Tree::Iter	it = Tree::lower_bound(root, probe);
+			auto		want = model.lower_bound(probe);
+			while (ok && want != model.end())
+			{
+				ok = it != Tree::end() && it->first == want->first;
+				if (ok)
+				{
+					++it;
+					++want;
+				}
+			}
+			ok = ok && it == Tree::end();
+		}
+		int	key = rand() % 1000;
+		Tree::insert(root, key, size);
+		model[key] = size;
+	}
+	expect("lower_bound and the iteration from it match", ok);
 }
